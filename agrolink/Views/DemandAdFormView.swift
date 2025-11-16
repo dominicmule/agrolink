@@ -16,10 +16,14 @@ struct DemandAdFormView: View {
             NavigationStack {
                 Form {
                     Section(header: Text("Produce Details")) {
-                        TextField("Produce Type (e.g., Tomatoes)", text: viewStore.binding(
+                        Picker("Produce Type", selection: viewStore.binding(
                             get: { $0.demandAdFormState?.produceType ?? "" },
                             send: { .demandAdFormAction(.produceTypeChanged($0)) }
-                        ))
+                        )) {
+                            Text("Select...").tag("")
+                            Text("Mangoes").tag("Mangoes")
+                            Text("Pixies").tag("Pixies")
+                        }
                         
                         TextField("Quantity (kg)", text: viewStore.binding(
                             get: { $0.demandAdFormState?.quantity ?? "" },

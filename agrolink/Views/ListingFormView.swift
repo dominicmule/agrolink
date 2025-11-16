@@ -33,11 +33,19 @@ struct ListingFormView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Produce Type")
                                 .font(.headline)
-                            TextField("e.g., Tomatoes, Cabbage", text: viewStore.binding(
+                            Picker("Select Produce", selection: viewStore.binding(
                                 get: \.produceType,
                                 send: { .produceTypeChanged($0) }
-                            ))
-                            .textFieldStyle(.roundedBorder)
+                            )) {
+                                Text("Select...").tag("")
+                                Text("Mangoes").tag("Mangoes")
+                                Text("Pixies").tag("Pixies")
+                            }
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(Color(.systemGray6))
+                            .cornerRadius(8)
                             
                             if let error = viewStore.validationErrors.produceType {
                                 Text(error)

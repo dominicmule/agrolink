@@ -52,6 +52,24 @@ struct FarmerDashboardView: View {
                                 .padding(.horizontal)
                             
                             VStack(spacing: 12) {
+                                Button {
+                                    viewStore.send(.createListingTapped)
+                                } label: {
+                                    QuickActionButton(
+                                        title: "Create New Listing",
+                                        icon: "plus.circle",
+                                        color: .green
+                                    )
+                                }
+                                
+                                NavigationLink(destination: DemandAdsListView(store: store)) {
+                                    QuickActionButton(
+                                        title: "View Demand Ads",
+                                        icon: "megaphone.fill",
+                                        color: .orange
+                                    )
+                                }
+                                
                                 NavigationLink(destination: ListingsManagementView(store: store)) {
                                     QuickActionButton(
                                         title: "Manage Listings",
@@ -65,16 +83,6 @@ struct FarmerDashboardView: View {
                                         title: "Edit Profile",
                                         icon: "person.circle",
                                         color: .purple
-                                    )
-                                }
-                                
-                                Button {
-                                    viewStore.send(.createListingTapped)
-                                } label: {
-                                    QuickActionButton(
-                                        title: "Create New Listing",
-                                        icon: "plus.circle",
-                                        color: .green
                                     )
                                 }
                             }

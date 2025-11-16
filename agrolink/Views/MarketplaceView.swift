@@ -149,7 +149,11 @@ struct FilterView: View {
         NavigationStack {
             Form {
                 Section("Produce Type") {
-                    TextField("e.g., Tomatoes, Maize", text: $produceType)
+                    Picker("Select Produce", selection: $produceType) {
+                        Text("All").tag("")
+                        Text("Mangoes").tag("Mangoes")
+                        Text("Pixies").tag("Pixies")
+                    }
                 }
                 
                 Section("Price") {

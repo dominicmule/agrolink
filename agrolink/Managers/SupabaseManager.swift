@@ -868,6 +868,26 @@ class SupabaseManager {
         
         return createdAd
     }
+    
+    func deleteDemandAd(id: UUID) async throws {
+        print("🔍 [SupabaseManager] Deleting demand ad: \(id)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            try await self.client
+                .from("demand_ads")
+                .delete()
+                .eq("id", value: id.uuidString)
+                .execute()
+            
+            print("✅ [SupabaseManager] Demand ad deleted successfully")
+            
+        } catch {
+            print("❌ [SupabaseManager] Delete demand ad error: \(error)")
+            throw error
+        }
+    }
 }
 
 // MARK: - Supporting Types

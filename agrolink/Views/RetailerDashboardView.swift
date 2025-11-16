@@ -44,22 +44,58 @@ struct RetailerDashboardView: View {
                             }
                         }
                         
-                        // Navigation to marketplace
-                        NavigationLink {
-                            MarketplaceView(store: store)
-                        } label: {
-                            HStack {
-                                Text("Browse All Listings")
-                                    .fontWeight(.semibold)
-                                Spacer()
-                                Image(systemName: "arrow.right")
+                        // Quick Actions Section
+                        VStack(spacing: 12) {
+                            // Create Demand Ad Button
+                            Button {
+                                viewStore.send(.createDemandAdTapped)
+                            } label: {
+                                HStack {
+                                    Image(systemName: "plus.circle.fill")
+                                    Text("Create Demand Ad")
+                                        .fontWeight(.semibold)
+                                    Spacer()
+                                }
+                                .padding()
+                                .background(Color.blue)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
                             }
-                            .padding()
-                            .background(Color.green)
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
-                            .padding(.horizontal)
+                            
+                            // View My Demand Ads
+                            NavigationLink {
+                                MyDemandAdsView(store: store)
+                            } label: {
+                                HStack {
+                                    Image(systemName: "megaphone.fill")
+                                    Text("My Demand Ads")
+                                        .fontWeight(.semibold)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                }
+                                .padding()
+                                .background(Color.orange)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
+                            }
+                            
+                            // Navigation to marketplace
+                            NavigationLink {
+                                MarketplaceView(store: store)
+                            } label: {
+                                HStack {
+                                    Text("Browse All Listings")
+                                        .fontWeight(.semibold)
+                                    Spacer()
+                                    Image(systemName: "arrow.right")
+                                }
+                                .padding()
+                                .background(Color.green)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
+                            }
                         }
+                        .padding(.horizontal)
                     }
                     .padding(.vertical)
                 }
@@ -69,6 +105,12 @@ struct RetailerDashboardView: View {
                 }
                 .refreshable {
                     viewStore.send(.loadDashboard)
+                }
+                .sheet(isPresented: viewStore.binding(
+                    get: { $0.demandAdFormState != nil },
+                    send: { _ in .dismissDemandAdForm }
+                )) {
+                    DemandAdFormView(store: store)
                 }
             }
         }

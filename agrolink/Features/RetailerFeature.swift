@@ -20,6 +20,8 @@ struct RetailerFeature {
         var retailerLocation: GPSCoordinate?
         var demandAdFormState: DemandAdFormState?
         var isCreatingDemandAd: Bool = false
+        var myDemandAds: [DemandAd] = []
+        var isLoadingDemandAds: Bool = false
     }
     
     enum Action {
@@ -37,6 +39,10 @@ struct RetailerFeature {
         case dismissDemandAdForm
         case demandAdFormAction(DemandAdFormAction)
         case demandAdCreated(DemandAd)
+        case loadMyDemandAds
+        case myDemandAdsLoaded([DemandAd])
+        case deleteDemandAdTapped(UUID)
+        case demandAdDeleted(UUID)
     }
     
     enum DemandAdFormAction {
@@ -243,6 +249,44 @@ struct RetailerFeature {
             case .demandAdCreated:
                 state.demandAdFormState = nil
                 state.isCreatingDemandAd = false
+                // Reload demand ads to show the newly created one
+                return .send(.loadMyDemandAds)
+                
+            case .loadMyDemandAds:
+                state.isLoadingDemandAds = true
+                return .run { [retailerId = state.retailerId] send in
+                    do {
+                        guard let retailerId = retailerId else {
+                            return
+                        }
+                        
+                        // Fetch all demand ads and filter by retailer ID
+                        let allDemandAds = try await supabaseManager.fetchDemandAds()
+                        let myAds = allDemandAds.filter { $0.retailerId == retailerId }
+                        await send(.myDemandAdsLoaded(myAds))
+                    } catch {
+                        print("❌ [RetailerFeature] Error loading demand ads: \(error.localizedDescription)")
+                        await send(.myDemandAdsLoaded([]))
+                    }
+                }
+                
+            case let .myDemandAdsLoaded(demandAds):
+                state.isLoadingDemandAds = false
+                state.myDemandAds = demandAds
+                return .none
+                
+            case let .deleteDemandAdTapped(id):
+                return .run { send in
+                    do {
+                        try await supabaseManager.deleteDemandAd(id: id)
+                        await send(.demandAdDeleted(id))
+                    } catch {
+                        print("❌ [RetailerFeature] Error deleting demand ad: \(error.localizedDescription)")
+                    }
+                }
+                
+            case let .demandAdDeleted(id):
+                state.myDemandAds.removeAll { $0.id == id }
                 return .none
             }
         }
