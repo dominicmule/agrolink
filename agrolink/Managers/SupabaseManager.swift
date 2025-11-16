@@ -14,9 +14,13 @@ class SupabaseManager {
     
     private let flexibleDateDecoder: JSONDecoder
     private let networkMonitor = NetworkMonitor.shared
+    private let supabaseURL: URL
+    private let supabaseKey: String
     
     init() {
         let config = AppConfig.shared
+        self.supabaseURL = config.supabaseURL
+        self.supabaseKey = config.supabaseKey
         client = SupabaseClient(
             supabaseURL: config.supabaseURL,
             supabaseKey: config.supabaseKey
@@ -888,6 +892,223 @@ class SupabaseManager {
             throw error
         }
     }
+    
+    // MARK: - Order Operations
+    
+    func createOrder(_ order: Order) async throws -> Order {
+        // Don't use retry logic for insert operations
+        try networkMonitor.checkNetworkAvailability()
+        
+        let response = try await self.client
+            .from("orders")
+            .insert(order)
+            .select()
+            .execute()
+        
+        let orders = try self.flexibleDateDecoder.decode([Order].self, from: response.data)
+        
+        guard let createdOrder = orders.first else {
+            throw AgrolinkError.serverError("No order returned from insert")
+        }
+        
+        print("✅ [SupabaseManager] Order created successfully: \(createdOrder.id)")
+        return createdOrder
+    }
+    
+    func fetchOrder(id: UUID) async throws -> Order {
+        print("🔍 [SupabaseManager] Fetching order: \(id)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            let response = try await self.client
+                .from("orders")
+                .select()
+                .eq("id", value: id.uuidString)
+                .execute()
+            
+            let orders = try self.flexibleDateDecoder.decode([Order].self, from: response.data)
+            
+            guard let order = orders.first else {
+                throw AgrolinkError.serverError("Order not found with id: \(id)")
+            }
+            
+            print("✅ [SupabaseManager] Order fetched successfully")
+            return order
+            
+        } catch {
+            print("❌ [SupabaseManager] Fetch order error: \(error)")
+            throw error
+        }
+    }
+    
+    func fetchOrders(retailerId: UUID) async throws -> [Order] {
+        print("🔍 [SupabaseManager] Fetching orders for retailer: \(retailerId)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            let response = try await self.client
+                .from("orders")
+                .select()
+                .eq("retailer_id", value: retailerId.uuidString)
+                .order("created_at", ascending: false)
+                .execute()
+            
+            let orders = try self.flexibleDateDecoder.decode([Order].self, from: response.data)
+            print("✅ [SupabaseManager] Fetched \(orders.count) orders for retailer")
+            return orders
+            
+        } catch {
+            print("❌ [SupabaseManager] Fetch retailer orders error: \(error)")
+            throw error
+        }
+    }
+    
+    func fetchOrders(farmerId: UUID) async throws -> [Order] {
+        print("🔍 [SupabaseManager] Fetching orders for farmer: \(farmerId)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            let response = try await self.client
+                .from("orders")
+                .select()
+                .eq("farmer_id", value: farmerId.uuidString)
+                .order("created_at", ascending: false)
+                .execute()
+            
+            let orders = try self.flexibleDateDecoder.decode([Order].self, from: response.data)
+            print("✅ [SupabaseManager] Fetched \(orders.count) orders for farmer")
+            return orders
+            
+        } catch {
+            print("❌ [SupabaseManager] Fetch farmer orders error: \(error)")
+            throw error
+        }
+    }
+    
+    func updateOrder(_ order: Order) async throws -> Order {
+        print("🔍 [SupabaseManager] Updating order: \(order.id)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            let response = try await self.client
+                .from("orders")
+                .update(order)
+                .eq("id", value: order.id.uuidString)
+                .select()
+                .execute()
+            
+            let orders = try self.flexibleDateDecoder.decode([Order].self, from: response.data)
+            
+            guard let updatedOrder = orders.first else {
+                throw AgrolinkError.serverError("No order returned from update")
+            }
+            
+            print("✅ [SupabaseManager] Order updated successfully")
+            return updatedOrder
+            
+        } catch {
+            print("❌ [SupabaseManager] Update order error: \(error)")
+            throw error
+        }
+    }
+    
+    // MARK: - Payment Operations (via Edge Functions)
+    
+    /// Initialize payment via Supabase Edge Function
+    func initializePayment(orderId: UUID, amount: Double, phone: String) async throws -> PaymentInitResponse {
+        print("🔍 [SupabaseManager] Initializing payment for order: \(orderId)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            // Build the function URL
+            let functionURL = supabaseURL.appendingPathComponent("functions/v1/initialize-payment")
+            
+            // Create request
+            var request = URLRequest(url: functionURL)
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(supabaseKey)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            
+            // Create payload
+            let payload: [String: Any] = [
+                "orderId": orderId.uuidString,
+                "amount": amount,
+                "phone": phone
+            ]
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            
+            // Make request
+            let (data, response) = try await URLSession.shared.data(for: request)
+            
+            // Check response
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw AgrolinkError.serverError("Invalid response from server")
+            }
+            
+            guard (200...299).contains(httpResponse.statusCode) else {
+                throw AgrolinkError.serverError("Server returned status code: \(httpResponse.statusCode)")
+            }
+            
+            // Decode response
+            let result = try JSONDecoder().decode(PaymentInitResponse.self, from: data)
+            print("✅ [SupabaseManager] Payment initialized successfully")
+            return result
+            
+        } catch {
+            print("❌ [SupabaseManager] Initialize payment error: \(error)")
+            throw error
+        }
+    }
+    
+    /// Verify payment via Supabase Edge Function
+    func verifyPayment(reference: String) async throws -> PaymentVerificationResponse {
+        print("🔍 [SupabaseManager] Verifying payment: \(reference)")
+        
+        do {
+            try networkMonitor.checkNetworkAvailability()
+            
+            // Build the function URL
+            let functionURL = supabaseURL.appendingPathComponent("functions/v1/verify-payment")
+            
+            // Create request
+            var request = URLRequest(url: functionURL)
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(supabaseKey)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            
+            // Create payload
+            let payload: [String: Any] = [
+                "reference": reference
+            ]
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            
+            // Make request
+            let (data, response) = try await URLSession.shared.data(for: request)
+            
+            // Check response
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw AgrolinkError.serverError("Invalid response from server")
+            }
+            
+            guard (200...299).contains(httpResponse.statusCode) else {
+                throw AgrolinkError.serverError("Server returned status code: \(httpResponse.statusCode)")
+            }
+            
+            // Decode response
+            let result = try JSONDecoder().decode(PaymentVerificationResponse.self, from: data)
+            print("✅ [SupabaseManager] Payment verified successfully")
+            return result
+            
+        } catch {
+            print("❌ [SupabaseManager] Verify payment error: \(error)")
+            throw error
+        }
+    }
 }
 
 // MARK: - Supporting Types
@@ -899,4 +1120,30 @@ struct ListingFilters: Equatable {
     var retailerLocation: GPSCoordinate?
     var verifiedOnly: Bool = false
     var readinessDateRange: ClosedRange<Date>?
+}
+
+// MARK: - Payment Response Models
+
+struct PaymentInitResponse: Codable {
+    let success: Bool
+    let authorizationUrl: String?
+    let accessCode: String?
+    let reference: String?
+    let message: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case success
+        case authorizationUrl = "authorization_url"
+        case accessCode = "access_code"
+        case reference
+        case message
+    }
+}
+
+struct PaymentVerificationResponse: Codable {
+    let success: Bool
+    let status: String?
+    let amount: Double?
+    let reference: String?
+    let message: String?
 }

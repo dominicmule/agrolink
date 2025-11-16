@@ -16,6 +16,7 @@ struct RetailerListingDetailView: View {
     @State private var farmerDetails: User?
     @State private var isLoadingFarmer = true
     @State private var farmerLoadError: String?
+    @State private var showCheckout = false
     
     var body: some View {
         WithViewStore(store, observe: { $0 }) { viewStore in
@@ -205,6 +206,24 @@ struct RetailerListingDetailView: View {
                             }
                         }
                         
+                        // Buy Now button
+                        if listing.status == .verified && listing.quantity > 0 {
+                            Button {
+                                showCheckout = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "cart.fill")
+                                    Text("Buy Now")
+                                        .fontWeight(.semibold)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.blue)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
+                            }
+                        }
+                        
                         // Contact button
                         if let farmer = farmerDetails {
                             Button {
@@ -230,6 +249,20 @@ struct RetailerListingDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 await loadFarmerDetails()
+            }
+            .sheet(isPresented: $showCheckout) {
+                if let retailerId = viewStore.retailerId {
+                    CheckoutView(
+                        store: Store(
+                            initialState: CheckoutFeature.State(
+                                listing: listing,
+                                retailerId: retailerId
+                            )
+                        ) {
+                            CheckoutFeature()
+                        }
+                    )
+                }
             }
         }
     }

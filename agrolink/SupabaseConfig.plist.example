@@ -6,6 +6,8 @@
 	<string>https://your-project-id.supabase.co</string>
 	<key>supabaseKey</key>
 	<string>your-anon-public-key-here</string>
+	<key>paystackPublicKey</key>
+	<string>pk_test_your_paystack_public_key_here</string>
 </dict>
 </plist>
 

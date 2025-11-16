@@ -25,6 +25,7 @@ struct AppConfig {
     
     let supabaseURL: URL
     let supabaseKey: String
+    let paystackPublicKey: String
     
     private init() {
         // Try to load from plist first
@@ -35,6 +36,7 @@ struct AppConfig {
            let key = plist["supabaseKey"] as? String {
             self.supabaseURL = url
             self.supabaseKey = key
+            self.paystackPublicKey = plist["paystackPublicKey"] as? String ?? ""
             return
         }
         
@@ -44,6 +46,7 @@ struct AppConfig {
            let key = ProcessInfo.processInfo.environment["SUPABASE_KEY"] {
             self.supabaseURL = url
             self.supabaseKey = key
+            self.paystackPublicKey = ProcessInfo.processInfo.environment["PAYSTACK_PUBLIC_KEY"] ?? ""
             return
         }
         
@@ -55,6 +58,7 @@ struct AppConfig {
         // Use placeholder that will fail gracefully
         self.supabaseURL = URL(string: "https://your-project.supabase.co")!
         self.supabaseKey = "your-anon-key"
+        self.paystackPublicKey = "pk_test_your_paystack_public_key"
     }
 }
 
