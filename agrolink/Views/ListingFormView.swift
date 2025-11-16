@@ -33,16 +33,19 @@ struct ListingFormView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Produce Type")
                                 .font(.headline)
-                            Picker("Select Produce", selection: viewStore.binding(
-                                get: \.produceType,
-                                send: { .produceTypeChanged($0) }
-                            )) {
-                                Text("Select...").tag("")
-                                Text("Mangoes").tag("Mangoes")
-                                Text("Pixies").tag("Pixies")
+                            
+                            HStack {
+                                Picker("Produce Type", selection: viewStore.binding(
+                                    get: \.produceType,
+                                    send: { .produceTypeChanged($0) }
+                                )) {
+                                    Text("Select...").tag("")
+                                    Text("Mangoes").tag("Mangoes")
+                                    Text("Pixies").tag("Pixies")
+                                }
+                                .pickerStyle(.menu)
+                                Spacer()
                             }
-                            .pickerStyle(.menu)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
                             .background(Color(.systemGray6))
                             .cornerRadius(8)

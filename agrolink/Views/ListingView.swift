@@ -20,11 +20,14 @@ struct ListingView: View {
                 // Produce Information
                 Section("Produce Information") {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField("Produce Type", text: viewStore.binding(
+                        Picker("Produce Type", selection: viewStore.binding(
                             get: \.produceType,
                             send: ListingFeature.Action.produceTypeChanged
-                        ))
-                        .textInputAutocapitalization(.words)
+                        )) {
+                            Text("Select...").tag("")
+                            Text("Mangoes").tag("Mangoes")
+                            Text("Pixies").tag("Pixies")
+                        }
                         
                         if let error = viewStore.validationErrors.produceType {
                             Text(error)
