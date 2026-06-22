@@ -92,3 +92,6 @@ iOSInjectionProject/
 # Sensitive configuration files
 agrolink/SupabaseConfig.plist
 
+supabase/.temp/*
+.kiro/settings/*
+.DS_Store
