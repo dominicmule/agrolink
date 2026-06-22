@@ -62,6 +62,14 @@ struct FarmerDashboardView: View {
                                     )
                                 }
                                 
+                                NavigationLink(destination: FarmerAnalyticsView(store: store)) {
+                                    QuickActionButton(
+                                        title: "AI Analytics",
+                                        icon: "sparkles",
+                                        color: .purple
+                                    )
+                                }
+                                
                                 NavigationLink(destination: DemandAdsListView(store: store)) {
                                     QuickActionButton(
                                         title: "View Demand Ads",
@@ -82,7 +90,7 @@ struct FarmerDashboardView: View {
                                     QuickActionButton(
                                         title: "Edit Profile",
                                         icon: "person.circle",
-                                        color: .purple
+                                        color: .indigo
                                     )
                                 }
                             }
