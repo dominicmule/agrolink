@@ -1026,7 +1026,11 @@ class SupabaseManager {
             try networkMonitor.checkNetworkAvailability()
             
             // Build the function URL
-            let functionURL = supabaseURL.appendingPathComponent("functions/v1/initialize-payment")
+            guard let functionURL = URL(string: "\(supabaseURL.absoluteString)/functions/v1/initialize-payment") else {
+                throw AgrolinkError.serverError("Invalid function URL")
+            }
+            
+            print("🔗 [SupabaseManager] Function URL: \(functionURL.absoluteString)")
             
             // Create request
             var request = URLRequest(url: functionURL)
@@ -1073,7 +1077,9 @@ class SupabaseManager {
             try networkMonitor.checkNetworkAvailability()
             
             // Build the function URL
-            let functionURL = supabaseURL.appendingPathComponent("functions/v1/verify-payment")
+            guard let functionURL = URL(string: "\(supabaseURL.absoluteString)/functions/v1/verify-payment") else {
+                throw AgrolinkError.serverError("Invalid function URL")
+            }
             
             // Create request
             var request = URLRequest(url: functionURL)
