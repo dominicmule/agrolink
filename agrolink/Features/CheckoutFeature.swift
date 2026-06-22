@@ -21,6 +21,8 @@ struct CheckoutFeature {
         var order: Order?
         var paymentUrl: String?
         var showPaymentSheet: Bool = false
+        var paymentSuccessful: Bool = false
+        var isVerifyingPayment: Bool = false
         
         var totalAmount: Double {
             guard let qty = Double(quantity) else { return 0 }
@@ -145,15 +147,21 @@ struct CheckoutFeature {
                 state.paymentUrl = url
                 state.showPaymentSheet = true
                 
-                // Update order with payment reference
+                // Update order with payment reference (non-blocking)
+                // The webhook will also update this, so if this fails it's okay
                 if var order = state.order {
                     order.paymentReference = reference
                     order.paymentStatus = .processing
+                    state.order = order // Update local state
+                    
+                    // Try to update in background, but don't block the payment flow
                     return .run { send in
                         do {
                             _ = try await supabaseManager.updateOrder(order)
+                            print("✅ Order updated with payment reference")
                         } catch {
-                            print("❌ Failed to update order with payment reference: \(error)")
+                            print("⚠️ Failed to update order with payment reference: \(error)")
+                            print("⚠️ This is okay - webhook will update it")
                         }
                     }
                 }
@@ -161,6 +169,8 @@ struct CheckoutFeature {
                 
             case .paymentCompleted:
                 state.showPaymentSheet = false
+                state.isVerifyingPayment = true
+                
                 // Verify payment
                 if let order = state.order, let reference = order.paymentReference {
                     return .send(.verifyPayment(reference))
@@ -168,9 +178,11 @@ struct CheckoutFeature {
                 return .none
                 
             case let .verifyPayment(reference):
-                state.isLoading = true
                 return .run { send in
                     do {
+                        // Wait a moment for payment to process
+                        try await Task.sleep(for: .seconds(2))
+                        
                         let verificationResponse = try await supabaseManager.verifyPayment(reference: reference)
                         await send(.paymentVerified(verificationResponse.success && verificationResponse.status == "success"))
                     } catch {
@@ -179,22 +191,29 @@ struct CheckoutFeature {
                 }
                 
             case let .paymentVerified(success):
-                state.isLoading = false
+                state.isVerifyingPayment = false
+                
                 if success {
+                    state.paymentSuccessful = true
+                    
                     // Update order status
                     if var order = state.order {
                         order.paymentStatus = .completed
                         order.status = .confirmed
+                        state.order = order
+                        
                         return .run { send in
                             do {
                                 _ = try await supabaseManager.updateOrder(order)
+                                print("✅ Order status updated to confirmed")
                             } catch {
-                                await send(.errorOccurred("Failed to update order status"))
+                                print("⚠️ Failed to update order status: \(error)")
+                                print("⚠️ Webhook will update it")
                             }
                         }
                     }
                 } else {
-                    state.errorMessage = "Payment verification failed"
+                    state.errorMessage = "Payment verification failed. Please contact support."
                 }
                 return .none
                 

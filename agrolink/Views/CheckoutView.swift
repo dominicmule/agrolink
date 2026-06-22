@@ -16,7 +16,8 @@ struct CheckoutView: View {
     var body: some View {
         WithViewStore(store, observe: { $0 }) { viewStore in
             NavigationView {
-                Form {
+                ZStack {
+                    Form {
                     // Listing Details
                     Section("Produce Details") {
                         HStack {
@@ -115,23 +116,95 @@ struct CheckoutView: View {
                         }
                         .disabled(!viewStore.isValid || viewStore.isLoading)
                     }
-                }
-                .navigationTitle("Checkout")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button("Cancel") {
-                            dismiss()
+                    }
+                    .navigationTitle("Checkout")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("Cancel") {
+                                dismiss()
+                            }
+                            .disabled(viewStore.isVerifyingPayment)
                         }
                     }
-                }
-                .sheet(isPresented: viewStore.binding(
-                    get: \.showPaymentSheet,
-                    send: { _ in .paymentCompleted }
-                )) {
-                    if let urlString = viewStore.paymentUrl,
-                       let url = URL(string: urlString) {
-                        SafariView(url: url)
+                    .sheet(isPresented: viewStore.binding(
+                        get: \.showPaymentSheet,
+                        send: { _ in .paymentCompleted }
+                    )) {
+                        if let urlString = viewStore.paymentUrl,
+                           let url = URL(string: urlString) {
+                            SafariView(url: url)
+                        }
+                    }
+                    
+                    // Verifying Payment Overlay
+                    if viewStore.isVerifyingPayment {
+                        Color.black.opacity(0.4)
+                            .ignoresSafeArea()
+                        
+                        VStack(spacing: 20) {
+                            ProgressView()
+                                .scaleEffect(1.5)
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                            
+                            Text("Verifying Payment...")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                        }
+                        .padding(40)
+                        .background(Color(.systemGray6))
+                        .cornerRadius(20)
+                    }
+                    
+                    // Success Overlay
+                    if viewStore.paymentSuccessful {
+                        Color.black.opacity(0.4)
+                            .ignoresSafeArea()
+                        
+                        VStack(spacing: 24) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 80))
+                                .foregroundColor(.green)
+                            
+                            Text("Payment Successful!")
+                                .font(.title)
+                                .fontWeight(.bold)
+                            
+                            if let order = viewStore.order {
+                                VStack(spacing: 8) {
+                                    Text("Order #\(order.id.uuidString.prefix(8))")
+                                        .font(.headline)
+                                    
+                                    Text(String(format: "KES %.2f", order.totalAmount))
+                                        .font(.title2)
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(.green)
+                                    
+                                    Text("\(String(format: "%.1f", order.quantity)) kg of \(viewStore.listing.produceType)")
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
+                                .padding()
+                            }
+                            
+                            Button(action: {
+                                dismiss()
+                            }) {
+                                Text("Done")
+                                    .fontWeight(.semibold)
+                                    .frame(maxWidth: .infinity)
+                                    .padding()
+                                    .background(Color.blue)
+                                    .foregroundColor(.white)
+                                    .cornerRadius(10)
+                            }
+                            .padding(.horizontal)
+                        }
+                        .padding(40)
+                        .background(Color(.systemBackground))
+                        .cornerRadius(20)
+                        .shadow(radius: 20)
+                        .padding(40)
                     }
                 }
             }
