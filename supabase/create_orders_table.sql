@@ -76,13 +76,12 @@ CREATE POLICY "Retailers can create orders"
         )
     );
 
--- Retailers can update their own pending orders (before payment)
-CREATE POLICY "Retailers can update their own pending orders"
+-- Retailers can update their own orders (for payment reference and status updates)
+CREATE POLICY "Retailers can update their own orders"
     ON orders
     FOR UPDATE
     USING (
         auth.uid() = retailer_id
-        AND payment_status = 'pending'
     )
     WITH CHECK (
         auth.uid() = retailer_id
@@ -154,7 +153,6 @@ CREATE TRIGGER reduce_listing_quantity_trigger
 
 -- Grant necessary permissions
 GRANT SELECT, INSERT, UPDATE ON orders TO authenticated;
-GRANT USAGE ON SEQUENCE orders_id_seq TO authenticated;
 
 -- Add comment to table
 COMMENT ON TABLE orders IS 'Stores order information for produce purchases with payment tracking';
